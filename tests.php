@@ -1367,6 +1367,17 @@ $va_js2 = (string)@file_get_contents(__DIR__ . '/actifs/vue-agenda.js');
 verifie('2.7 : le script crée au glisser, ouvre au clic, étire par la poignée',
         str_contains($va_js2, 'pointerdown') && str_contains($va_js2, '.vue-agenda-bloc[data-ouvrir]') && str_contains($va_js2, '.vue-agenda-etirable .vue-agenda-poignee')
         && str_contains($va_js2, "'&fin='"));
+$va_d = vue_agenda_semaine([
+    ['jour' => '2026-12-01', 'debut' => '18:00', 'fin' => '18:30', 'titre' => 'Oral', 'ouvrir' => '#oral-3', 'deplacable' => true],
+    ['jour' => '2026-12-01', 'debut' => '19:00', 'fin' => '19:30', 'titre' => 'Sans dialogue', 'deplacable' => true],
+], ['jours' => ['2026-12-01', '2026-12-02'], 'aujourdhui' => '2026-11-30', 'heure_min' => 17, 'heure_max' => 21]);
+$va_dm = vue_agenda_mois([['jour' => '2026-12-01', 'debut' => '18:00', 'fin' => '18:30', 'titre' => 'Oral', 'ouvrir' => '#oral-3', 'deplacable' => true]],
+                         ['mois' => '2026-12', 'aujourdhui' => '2026-11-30']);
+verifie('2.8 : un bloc déplaçable (avec dialogue, en semaine seulement) se fait glisser ; le script remplit jour, début et fin',
+        str_contains($va_d, 'class="vue-agenda-bloc vue-agenda-deplacable"') && str_contains($va_d, 'data-debut="18:00" data-fin="18:30" data-ouvrir="#oral-3"')
+        && substr_count($va_d, 'vue-agenda-deplacable') === 1 && !str_contains($va_dm, 'vue-agenda-deplacable')
+        && str_contains($va_js2, '.vue-agenda-deplacable[data-ouvrir]') && str_contains($va_js2, 'vue-agenda:deplace')
+        && str_contains($va_js2, "ev.pointerType === 'touch'") && str_contains((string)@file_get_contents(__DIR__ . '/actifs/vue-agenda.css'), '.vue-agenda-fantome'));
 
 titre('QR code');
 if (!function_exists('qr_svg')) {

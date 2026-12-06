@@ -15,7 +15,9 @@
  *   'html' => fragment HTML ajouté au bloc, DÉJÀ SÛR (un bouton, un petit formulaire) : l'appelant l'échappe,
  *   'fond' => true : un bloc d'arrière-plan, pleine largeur, hors des couloirs (une disponibilité sur laquelle se posent les
  *             rendez-vous) ; 'ouvrir' => '#id' : un clic (ou Entrée) sur le bloc ouvre ce <dialog> ; 'etirable' => true :
- *             une poignée en bas du bloc l'étire au pas de la grille, puis ouvre son dialogue avec la nouvelle fin (2.7).
+ *             une poignée en bas du bloc l'étire au pas de la grille, puis ouvre son dialogue avec la nouvelle fin (2.7) ;
+ *   'deplacable' => true (avec 'ouvrir') : le bloc se fait glisser vers un autre jour ou une autre heure de la semaine, au pas
+ *             de la grille, puis ouvre son dialogue avec le jour, le début et la fin visés (2.8) ; un simple clic l'ouvre tel quel.
  * ]
  * Les textes sont échappés ici. Un jour, des heures ou une couleur invalides écartent l'événement.
  */
@@ -148,11 +150,13 @@ if (!function_exists('vue_agenda_bloc')) {
                 . ((string)($e['detail'] ?? '') !== '' ? '<span class="vue-agenda-detail">' . h((string)$e['detail']) . '</span>' : '');
         $ouvrir = (string)($e['ouvrir'] ?? '');
         $etirable = $style !== null && !empty($e['etirable']);
+        $deplacable = $style !== null && $ouvrir !== '' && !empty($e['deplacable']);
         if (!empty($e['fond'])) $classe .= ' vue-agenda-fond';
         if ($etirable) $classe .= ' vue-agenda-etirable';
+        if ($deplacable) $classe .= ' vue-agenda-deplacable';
         $attr = ' class="' . h($classe) . '"' . ($styles !== '' ? ' style="' . h($styles) . '"' : '') . ' title="' . h($infobulle) . '"'
               . ($style !== null ? ' data-debut="' . vue_agenda_hhmm($e['_debut']) . '" data-fin="' . vue_agenda_hhmm($e['_fin']) . '"' : '');
-        // Un bloc qui ouvre un dialogue est un bouton (clavier compris) ; sa poignée l'étire.
+        // Un bloc qui ouvre un dialogue est un bouton (clavier compris) ; sa poignée l'étire ; déplaçable, il se fait glisser.
         if ($ouvrir !== '') {
             return '<div' . $attr . ' data-ouvrir="' . h($ouvrir) . '" role="button" tabindex="0" aria-haspopup="dialog">' . $dedans . $html
                  . ($etirable ? '<span class="vue-agenda-poignee" aria-hidden="true"></span>' : '') . '</div>';

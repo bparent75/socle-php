@@ -78,4 +78,11 @@ a.vue-agenda-num:hover { text-decoration: underline; }
   .vue-agenda-mois td { height: 4.5rem; padding: .2rem; }
   .vue-agenda-puce .vue-agenda-titre { display: none; }
 }
+.vue-agenda-deplacable { cursor: grab; }
+.vue-agenda-bloc.deplace { opacity: .4; }
+.vue-agenda-fantome { position: absolute; left: 2px; right: 2px; z-index: 5; box-sizing: border-box; padding: .15rem .35rem;
+  border: 2px dashed var(--va-accent); border-radius: 5px; font-size: .78rem; line-height: 1.25; color: var(--va-accent);
+  background: color-mix(in srgb, var(--va-accent) 10%, var(--va-carte)); pointer-events: none; overflow: hidden; }
+.vue-agenda-fantome strong { display: block; }
+body.vue-agenda-glisse, body.vue-agenda-glisse * { cursor: grabbing !important; user-select: none; }
 @media (prefers-reduced-motion: no-preference) { .vue-agenda-bloc { transition: box-shadow 150ms ease-out; } }

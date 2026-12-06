@@ -362,7 +362,7 @@ Couleurs lues dans les variables CSS de la page (`--bord`, `--carte`, `--surface
 `--encre-douce`, `--titre`, `--lien`, `--bleu-clair`, `--bleu-pale`), avec repli ; un projet
 aux jetons nommés autrement les relie sur `.mini-editeur` sans toucher au fichier.
 
-## Vue d'agenda (2.6, 2.7)
+## Vue d'agenda (2.6 à 2.8)
 
 `src/vue_agenda.php` dessine un agenda à partir des événements du projet : **une semaine en grille horaire**
 (`vue_agenda_semaine()`) et **un mois en tableau** (`vue_agenda_mois()`). Repris du calendrier d'ATEA : colonnes par
@@ -394,6 +394,12 @@ souris au pas choisi (`pas`, 15 minutes) ; le clic ouvre le `<dialog>` « #id »
 - `ouvrir` : « #id » d'un `<dialog>` que le bloc ouvre au clic, à Entrée ou à Espace (`role="button"`) ;
 - `etirable` : une poignée en bas du bloc l'allonge ou le raccourcit au pas de la grille (« jusqu'à 19h45 »), puis ouvre
   son dialogue avec la nouvelle fin dans le champ `data-vue-agenda="fin"` ; l'événement `vue-agenda:etire` part aussi.
+
+**Déplacer (2.8)** — `deplacable` (avec `ouvrir`) : le bloc se fait glisser à la souris ou au stylet vers un autre jour ou
+une autre heure de la semaine, au pas de la grille ; un fantôme montre l'heure et le jour visés. Au lâcher, son dialogue
+s'ouvre avec `data-vue-agenda="jour|debut|fin"` remplis (et `libelle-jour`) ; l'événement `vue-agenda:deplace` part aussi.
+Fermé sans envoi, rien n'a bougé : le serveur seul déplace. Au doigt, la page défile et le clic ouvre le dialogue tel
+quel, qui doit donc porter un formulaire suffisant. Écrit pour déplacer un oral blanc dans Libris (6 décembre 2026).
 
 Et **glisser pour créer** : sur une colonne qui porte `creer`, un glisser trace la plage (« 14h15 – 15h30 ») et remplit
 le début et la fin du dialogue (ou `heure=` et `fin=` dans l'adresse). Souris et tactile : un glisser du doigt qui fait
