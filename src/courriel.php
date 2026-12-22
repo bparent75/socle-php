@@ -49,6 +49,8 @@ const SOCLE_MAX_TENTATIVES = 5;
 const SOCLE_LOT_ENVOI = 50;
 /** Taille maximale d'une image intégrée à un message (logo, illustration). */
 const SOCLE_IMAGE_MAX_OCTETS = 1048576;
+/** Poids total des pièces jointes d'un message (2.9) : au-delà, bien des messageries refusent le courriel. */
+const SOCLE_PIECES_MAX_OCTETS = 15728640;
 
 if (!function_exists('socle_param')) {
     /**
@@ -85,7 +87,8 @@ if (!function_exists('filer_courriel')) {
      * $options (1.7) habille ce message : texte d'aperçu, logo, illustration, boutons d'accent,
      * pied, nom d'expéditeur (voir courriel_html()). Elles sont gardées en JSON dans la colonne
      * `options`, écrite seulement quand on s'en sert, comme les deux précédentes. Les images y
-     * figurent par leur chemin sur le serveur : elles ne sont lues qu'au moment de l'envoi.
+     * figurent par leur chemin sur le serveur : elles ne sont lues qu'au moment de l'envoi. Les pièces
+     * jointes (2.9, option `pieces`, voir courriel_pieces()) aussi : garder les fichiers jusqu'au départ.
      */
     function filer_courriel(string $destinataire, string $sujet, string $corps,
                             ?int $utilisateur_id = null, string $cle_unicite = '',
@@ -221,7 +224,9 @@ if (!function_exists('expedier_courriel')) {
      *
      * $options (1.7) : habillage du message, voir courriel_html(), plus `expediteur_nom`, qui
      * remplace EMAIL_EXPEDITEUR_NOM. Le logo et l'illustration partent en pièces jointes en ligne
-     * (cid:) : ils s'affichent même quand la messagerie bloque les images distantes.
+     * (cid:) : ils s'affichent même quand la messagerie bloque les images distantes. Option `pieces`
+     * (2.9) : des fichiers joints, une image pouvant s'afficher sous le texte (voir courriel_pieces()) ;
+     * une pièce introuvable ou trop lourde fait échouer l'envoi, plutôt que de partir sans elle.
      *
      * Le retour porte l'identifiant du message remis (en-tête Message-ID, 1.8) : un avis de non-remise
      * le cite, ce qui le rattache au courriel exact. Chaîne vide si le message n'est pas parti.
@@ -232,6 +237,8 @@ if (!function_exists('expedier_courriel')) {
                                ?string $repondre_a = null, ?string $copie = null, ?array $options = null): array
     {
         $options ??= [];
+        $pieces = courriel_pieces($options);
+        if (is_string($pieces)) return ['ok' => false, 'erreur' => $pieces, 'message_id' => ''];
         $html = courriel_html($sujet, $corps, 'Ouvrir', $options);
         $texte = trim((string)($options['texte'] ?? '')) !== '' ? (string)$options['texte'] : courriel_texte($corps, $options);
         $nom_expediteur = trim((string)($options['expediteur_nom'] ?? '')) !== ''
@@ -283,12 +290,19 @@ if (!function_exists('expedier_courriel')) {
                 foreach (courriel_images($options) as $image) {
                     $mail->addEmbeddedImage($image['chemin'], $image['cid'], basename($image['chemin']), 'base64', $image['type']);
                 }
+                foreach ($pieces as $piece) {
+                    if ($piece['dans_message']) $mail->addEmbeddedImage($piece['chemin'], $piece['cid'], $piece['nom'], 'base64', $piece['type']);
+                    else $mail->addAttachment($piece['chemin'], $piece['nom'], 'base64', $piece['type']);
+                }
                 $mail->send();
                 return ['ok' => true, 'erreur' => '', 'message_id' => (string)$mail->getLastMessageID()];
             } catch (Throwable $e) {
                 return ['ok' => false, 'erreur' => mb_substr($e->getMessage(), 0, 200), 'message_id' => ''];
             }
         }
+
+        // Le repli en texte seul ne sait pas joindre de fichier : on le dit, on n'envoie pas un message amputé.
+        if ($pieces !== []) return ['ok' => false, 'erreur' => 'pièces jointes : phpmailer/phpmailer absent', 'message_id' => ''];
 
         // Identifiant posé ici plutôt que par sendmail : il est alors connu, et noté dans la file.
         $identifiant = courriel_message_id($de);
@@ -402,6 +416,46 @@ if (!function_exists('courriel_images')) {
             ];
         }
         return $images;
+    }
+}
+
+if (!function_exists('courriel_pieces')) {
+    /**
+     * Les pièces jointes d'un message (2.9), option `pieces` : une liste de
+     * ['chemin' => fichier LOCAL, 'nom' => nom montré au destinataire, 'type' => type MIME (facultatif),
+     * 'dans_message' => true pour montrer une image PNG, JPEG ou GIF sous le texte du message].
+     * Une image demandée « dans le message » qui n'en est pas une part en pièce jointe ordinaire.
+     *
+     * Contrairement au logo, une pièce est le contenu même du message : absente, illisible ou trop
+     * lourde (SOCLE_PIECES_MAX_OCTETS au total), elle rend un texte d'erreur et rien ne part.
+     *
+     * @return list<array{chemin:string, nom:string, type:string, dans_message:bool, cid:string, largeur:int}>|string
+     */
+    function courriel_pieces(array $options): array|string
+    {
+        $images = [IMAGETYPE_PNG => 'image/png', IMAGETYPE_JPEG => 'image/jpeg', IMAGETYPE_GIF => 'image/gif'];
+        $pieces = [];
+        $total = 0;
+        foreach (array_values(is_array($options['pieces'] ?? null) ? $options['pieces'] : []) as $i => $p) {
+            $chemin = is_array($p) && is_string($p['chemin'] ?? null) ? $p['chemin'] : '';
+            // Un nom de fichier ne porte ni chemin, ni guillemet, ni caractère de contrôle (injection d'en-têtes).
+            $nom = is_array($p) && is_string($p['nom'] ?? null) ? $p['nom'] : '';
+            $nom = trim(preg_replace('#[\x00-\x1f\x7f"/\\\\]+#', ' ', $nom) ?? '');
+            if ($nom === '') $nom = 'piece-jointe-' . ($i + 1);
+            if ($chemin === '' || str_contains($chemin, '://') || !is_file($chemin) || !is_readable($chemin)) {
+                return 'pièce jointe introuvable : ' . mb_substr($nom, 0, 100);
+            }
+            $total += (int)filesize($chemin);
+            if ($total > SOCLE_PIECES_MAX_OCTETS) return 'pièces jointes trop lourdes';
+            $infos = !empty($p['dans_message']) ? @getimagesize($chemin) : false;
+            $image = $infos !== false && isset($images[$infos[2]]) && $infos[0] > 0 && $infos[1] > 0;
+            $largeur = $image ? min(536, $infos[0]) : 0;   // 536 : la carte de 600 px moins ses marges
+            $type = is_string($p['type'] ?? null) && preg_match('#^[a-z0-9.+-]+/[a-z0-9.+-]+$#i', $p['type']) ? $p['type'] : 'application/octet-stream';
+            $pieces[] = ['chemin' => $chemin, 'nom' => $nom, 'type' => $image ? $images[$infos[2]] : $type,
+                         'dans_message' => $image, 'cid' => 'piece' . ($i + 1) . '@courriel',
+                         'largeur' => $largeur];
+        }
+        return $pieces;
     }
 }
 
@@ -748,6 +802,16 @@ if (!function_exists('courriel_html')) {
 
             $blocs .= '<p class="c-encre" style="margin:0 0 18px;' . $style_texte . 'font-size:16px;line-height:1.6">'
                     . courriel_ligne_html($bloc, $c['lien']) . '</p>';
+        }
+
+        // Images jointes à montrer (2.9) : sous le texte, l'une après l'autre, à la largeur de la carte au plus.
+        $pieces = courriel_pieces($options);
+        foreach (is_array($pieces) ? $pieces : [] as $piece) {
+            if (!$piece['dans_message']) continue;
+            $src = ($options['src_images'] ?? 'cid') === 'data'
+                 ? 'data:' . $piece['type'] . ';base64,' . base64_encode((string)file_get_contents($piece['chemin'])) : 'cid:' . $piece['cid'];
+            $blocs .= '<p style="margin:0 0 18px"><img src="' . h($src) . '" width="' . $piece['largeur'] . '" alt="' . h($piece['nom'])
+                    . '" style="display:block;border:0;width:' . $piece['largeur'] . 'px;max-width:100%;height:auto"></p>';
         }
 
         return courriel_gabarit($sujet, $blocs, $options);

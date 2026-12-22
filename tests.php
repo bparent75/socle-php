@@ -222,6 +222,16 @@ verifie('image locale retenue, fichier qui n’est pas une image écarté', isse
     && !isset($images['illustration']) && $images['logo']['type'] === 'image/png' && $images['logo']['hauteur'] === 130);
 verifie('ni adresse distante ni flux comme image',
     courriel_images(['logo' => 'https://exemple.invalid/logo.png', 'illustration' => 'data://image/png;base64,AAAA']) === []);
+// Pièces jointes (2.9)
+$pieces = courriel_pieces(['pieces' => [['chemin' => $png, 'nom' => "a\r\nBcc: x/\"b.png", 'dans_message' => true],
+                                        ['chemin' => __FILE__, 'nom' => 'texte.pdf', 'type' => 'application/pdf', 'dans_message' => true]]]);
+verifie('pièces jointes : nom assaini, image montrée, le reste joint', is_array($pieces) && count($pieces) === 2
+    && !preg_match('#[\r\n/"]#', $pieces[0]['nom']) && $pieces[0]['dans_message'] && !$pieces[1]['dans_message'] && $pieces[1]['type'] === 'application/pdf');
+verifie('pièce introuvable : une erreur, jamais un envoi amputé', is_string(courriel_pieces(['pieces' => [['chemin' => '/absent', 'nom' => 'x.pdf']]]))
+    && expedier_courriel('a@exemple.fr', 'x', 'y', null, null, null, ['pieces' => [['chemin' => '/absent', 'nom' => 'x.pdf']]])['ok'] === false);
+$html = courriel_html('x', 'y', 'Ouvrir', ['pieces' => [['chemin' => $png, 'nom' => 'photo.png', 'dans_message' => true], ['chemin' => __FILE__, 'nom' => 'z.pdf']]]);
+verifie('image jointe affichée dans le message, le document non', str_contains($html, 'src="cid:piece1@courriel"') && !str_contains($html, 'piece2'));
+verifie('sans pièce, le message est inchangé', courriel_pieces([]) === [] && !str_contains(courriel_html('x', 'y'), 'piece'));
 $html = courriel_html('x', 'y', 'Ouvrir', ['logo' => $png, 'illustration' => $png, 'bandeau' => 'MARQUE']);
 verifie('logo et illustration en pièces jointes en ligne, jamais distants',
     str_contains($html, 'src="cid:logo@courriel"') && str_contains($html, 'src="cid:illustration@courriel"')
