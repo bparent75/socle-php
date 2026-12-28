@@ -1310,6 +1310,19 @@ verifie('texte brut d’avant l’éditeur : lignes en paragraphes, tirets en li
         && texte_enrichi_html('') === '' && texte_enrichi_depuis_texte("\r\n  \r\n") === '');
 verifie('rechargé dans le textarea de l’éditeur : rien ne referme le champ',
         !str_contains(h(texte_enrichi_html('<p>x</p></textarea><script>alert(1)</script>')), '</textarea>'));
+$te_lettre = texte_enrichi_nettoyer('<p><br></p><div>Bonjour,</div><p><br></p><p>&nbsp;</p><p>Lire&nbsp;<b>la scène 2</b> : https://exemple.invalid/a?x=1&amp;y=2.</p>'
+           . '<ul><li>un <i>texte</i></li><li><br></li></ul><ol><li>a</li><li>b</li></ol><p>Merci<br>Léa</p><p><br></p>', true);
+verifie('2.10 : une ligne vide gardée entre deux paragraphes, jamais au bord', str_starts_with($te_lettre, '<p>Bonjour,</p><p><br></p><p>Lire')
+        && str_ends_with($te_lettre, 'Léa</p>') && substr_count($te_lettre, '<p><br></p>') === 1);
+verifie('2.10 : pas de ligne vide autour d’une liste enveloppée dans un paragraphe (Chrome)',
+        texte_enrichi_nettoyer('<p>a</p><p><ul><li>b</li></ul></p><p>c</p>', true) === '<p>a</p><ul><li>b</li></ul><p>c</p>');
+verifie('2.10 : le même texte sans mise en forme',
+        texte_enrichi_texte($te_lettre) === "Bonjour,\n\nLire la scène 2 : https://exemple.invalid/a?x=1&y=2.\n- un texte\n1. a\n2. b\nMerci\nLéa", texte_enrichi_texte($te_lettre));
+$te_mel = courriel_html('Sujet', 'corps en texte', 'Ouvrir', ['corps_html' => $te_lettre . '<p onclick="x()">fin<script>alert(1)</script></p>']);
+verifie('2.10 : courriel mis en forme, renettoyé, adresse cliquable sans le point final, à la place du corps',
+        str_contains($te_mel, '<strong>la scène 2</strong>') && str_contains($te_mel, '<em>texte</em>') && !preg_match('/onclick|<script|corps en texte/', $te_mel)
+        && str_contains($te_mel, '<a href="https://exemple.invalid/a?x=1&amp;y=2" ') && str_contains($te_mel, 'y=2</a>.'));
+verifie('2.10 : corps_html vide ou absent, le message ordinaire', courriel_html('S', 'corps', 'Ouvrir', ['corps_html' => '<p><br></p>']) === courriel_html('S', 'corps'));
 $te_js = (string)@file_get_contents(__DIR__ . '/actifs/mini-editeur.js');
 $te_css = (string)@file_get_contents(__DIR__ . '/actifs/mini-editeur.css');
 verifie('script et feuille de style du navigateur livrés, sans ressource distante',

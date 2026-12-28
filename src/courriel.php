@@ -723,7 +723,9 @@ if (!function_exists('courriel_html')) {
      *   contact       adresse du pied (défaut : celle du thème) ;
      *   src_images    « cid » (défaut, pour l'envoi) ou « data » (aperçu dans un navigateur, qui
      *                 n'affiche pas les pièces jointes en ligne) ;
-     *   texte         version texte fournie, à la place de celle que courriel_texte() tire du corps.
+     *   texte         version texte fournie, à la place de celle que courriel_texte() tire du corps ;
+     *   corps_html    (2.10) le corps mis en forme dans le mini éditeur (gras, italique, listes) : montré à la place du
+     *                 corps, dont la version texte continue de venir. Renettoyé ici, voir courriel_corps_enrichi().
      */
     function courriel_html(string $sujet, string $corps, string $libelle_bouton = 'Ouvrir', array $options = []): string
     {
@@ -733,6 +735,12 @@ if (!function_exists('courriel_html')) {
         $adresses_accent = array_map('strval', is_array($options['accent'] ?? null) ? $options['accent'] : []);
         $style_texte = 'font-family:' . $police . ';color:' . $c['encre'] . ';';
         $blocs = '';
+
+        $enrichi = courriel_corps_enrichi($options);
+        if ($enrichi !== '') {
+            $blocs = $enrichi;
+            $corps = '';
+        }
 
         foreach (preg_split("/\r?\n\r?\n/", trim($corps)) ?: [] as $bloc) {
             $bloc = trim($bloc);
@@ -815,6 +823,35 @@ if (!function_exists('courriel_html')) {
         }
 
         return courriel_gabarit($sujet, $blocs, $options);
+    }
+}
+
+if (!function_exists('courriel_corps_enrichi')) {
+    /**
+     * Le corps mis en forme d'un message (2.10), option `corps_html` : le HTML du mini éditeur, réduit à sa liste blanche
+     * (texte_enrichi_nettoyer(), aucun attribut), puis habillé pour les messageries. Une adresse http(s) écrite dans le
+     * texte devient un lien. '' sans option, ou s'il ne reste aucun texte : le corps ordinaire sert alors.
+     */
+    function courriel_corps_enrichi(array $options): string
+    {
+        if (!is_string($options['corps_html'] ?? null) || $options['corps_html'] === '') return '';
+        $html = texte_enrichi_nettoyer($options['corps_html'], true);
+        if ($html === '') return '';
+        $t = courriel_theme();
+        $styles = ['<p>' => '<p style="margin:0 0 8px">', '<li>' => '<li style="margin:2px 0">',
+                   '<ul>' => '<ul style="margin:0 0 8px;padding-left:24px">', '<ol>' => '<ol style="margin:0 0 8px;padding-left:24px">'];
+        $sortie = '';
+        foreach (preg_split('~(<[^>]+>)~', $html, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $m) {
+            if ($m[0] === '<') { $sortie .= $styles[$m] ?? $m; continue; }
+            // Le navigateur met des espaces insécables où l'on tape des espaces : ordinaires ici, typographie_fr() remet les utiles.
+            $texte = str_replace("\u{00A0}", ' ', html_entity_decode($m, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            foreach (preg_split('~(https?://[^\s<>"«»]*[^\s<>"«».,;:!?)\]\'’])~u', $texte, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $i => $bout) {
+                $sortie .= $i % 2 === 0 ? h(typographie_fr($bout))
+                    : '<a href="' . h($bout) . '" class="c-lien" style="color:' . $t['couleurs']['lien'] . ';word-break:break-word">' . h($bout) . '</a>';
+            }
+        }
+        return '<div class="c-encre" style="margin:0 0 18px;font-family:' . $t['police'] . ';color:' . $t['couleurs']['encre']
+             . ';font-size:16px;line-height:1.6">' . $sortie . '</div>';
     }
 }
 

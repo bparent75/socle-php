@@ -10,6 +10,7 @@
  * « 1. » une liste numérotée. Le collage se fait en texte brut (rien n'est importé d'un traitement de texte).
  * Le textarea, masqué, reste la valeur envoyée : du HTML que le serveur RENETTOIE toujours (texte_enrichi_nettoyer(),
  * src/texte_enrichi.php du socle) — ce script n'est pas une protection. Sans JavaScript, le textarea sert tel quel.
+ * Un champ `required` (2.10) est vérifié ici à l'envoi : le navigateur bloquerait sans rien dire un champ masqué.
  */
 (function () {
   'use strict';
@@ -78,7 +79,10 @@
       etat();
     }
     function synchroniser() {
-      champ.value = zone.innerHTML;
+      var html = zone.innerHTML;
+      // Tout effacé puis retapé, Chrome laisse un texte sans paragraphe : sans balise, le serveur le prendrait pour du texte brut.
+      if (html.trim() !== '' && !/<(p|div|br|strong|b|em|i|ul|ol|li)\b/i.test(html)) html = '<p>' + html + '</p>';
+      champ.value = html;
       cadre.classList.toggle('vide', zone.textContent.trim() === '' && !zone.querySelector('li'));
     }
     function etat() {
@@ -154,12 +158,29 @@
     zone.addEventListener('focus', function () { cadre.classList.add('actif'); });
     zone.addEventListener('blur', function () { cadre.classList.remove('actif'); synchroniser(); });
     if (champ.form) champ.form.addEventListener('submit', synchroniser);
+    if (champ.required) {
+      champ.required = false;
+      zone.setAttribute('aria-required', 'true');
+      var avis = document.createElement('p');
+      avis.className = 'mini-editeur-avis';
+      avis.setAttribute('role', 'alert');
+      avis.hidden = true;
+      cadre.appendChild(avis);
+      zone.addEventListener('input', function () { avis.hidden = true; });
+      if (champ.form) champ.form.addEventListener('submit', function (e) {
+        if (zone.textContent.trim() !== '') return;
+        e.preventDefault();
+        avis.textContent = 'Ce champ est vide : écrivez votre texte.';
+        avis.hidden = false;
+        zone.focus();
+      });
+    }
 
     champ.hidden = true;
     champ.parentNode.insertBefore(cadre, champ);
-    cadre.appendChild(barre);
-    cadre.appendChild(zone);
-    cadre.appendChild(champ);
+    cadre.insertBefore(champ, cadre.firstChild);
+    cadre.insertBefore(zone, champ);
+    cadre.insertBefore(barre, zone);
     synchroniser();
   }
 

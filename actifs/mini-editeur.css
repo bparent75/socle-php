@@ -23,6 +23,8 @@
 .mini-editeur-zone li, .texte-enrichi li { margin: .1rem 0; }
 .mini-editeur.vide .mini-editeur-zone::before { content: attr(data-placeholder); position: absolute; top: .6rem; left: .8rem; right: .8rem; color: var(--encre-douce, #4C5C6A);
   opacity: .75; pointer-events: none; }
+.mini-editeur-avis { margin: 0; padding: .4rem .8rem; border-top: 1px solid var(--bord, #C8D5DF); font-size: .9rem; font-weight: 600; }
+.mini-editeur-avis[hidden] { display: none; }
 .texte-enrichi p { margin: 0 0 .5rem; }
 .texte-enrichi > :last-child { margin-bottom: 0; }
 @media (prefers-reduced-motion: reduce) { .mini-editeur { transition: none; } }

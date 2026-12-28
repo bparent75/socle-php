@@ -13,6 +13,7 @@
  *     echo '<textarea name="compte_rendu" data-mini-editeur>' . h(texte_enrichi_html($valeur)) . '</textarea>';
  * texte_enrichi_html() accepte aussi un texte brut saisi avant l'éditeur (ou sans JavaScript) : chaque ligne devient
  * un paragraphe, une suite de lignes « - … » une liste à puces.
+ * Par courriel (2.10) : option `corps_html` de filer_courriel(), et texte_enrichi_texte() pour le corps en texte.
  *
  * Pourquoi pas symfony/html-sanitizer ou HTMLPurifier ? Sept balises sans attribut, c'est une liste blanche qu'on lit
  * d'un coup d'œil ; un paquet apporterait des dépendances et des réglages pour bien davantage que ce besoin (liens,
@@ -42,8 +43,9 @@ if (!defined('TEXTE_ENRICHI_A_JETER')) {
 }
 
 if (!function_exists('texte_enrichi_nettoyer')) {
-    /** Le HTML reçu, réduit à la liste blanche et reconstruit ; '' s'il ne reste aucun texte. */
-    function texte_enrichi_nettoyer(string $html): string
+    /** Le HTML reçu, réduit à la liste blanche et reconstruit ; '' s'il ne reste aucun texte. $lignes_vides (2.10) : garder
+     *  une ligne laissée vide entre deux paragraphes (« <p><br></p> », une seule de suite), qui sépare les parties d'un message. */
+    function texte_enrichi_nettoyer(string $html, bool $lignes_vides = false): string
     {
         if (trim($html) === '') return '';
         $doc = new DOMDocument();
@@ -57,8 +59,10 @@ if (!function_exists('texte_enrichi_nettoyer')) {
         $sortie = '';
         if ($racine !== null) foreach ($racine->childNodes as $n) $sortie .= texte_enrichi_noeud($n);
         // Les paragraphes et éléments de liste vides que laisse l'édition (« <p><br></p> ») ne servent à rien.
-        $sortie = (string)preg_replace('~<(p|li)>(\s|<br>)*</\1>~u', '', $sortie);
+        $sortie = (string)preg_replace('~<li>(\s|<br>)*</li>|<p></p>~u', '', $sortie);   // « <p></p> » : reste d'un bloc défait, pas une ligne vide
+        $sortie = (string)preg_replace('~(<p>(\s|<br>)*</p>\s*)+~u', $lignes_vides ? '<p><br></p>' : '', $sortie);
         $sortie = (string)preg_replace('~<(ul|ol)>\s*</\1>~u', '', $sortie);
+        if ($lignes_vides) $sortie = (string)preg_replace('~^(\s*<p><br></p>)+|(<p><br></p>\s*)+$~u', '', $sortie);
         return texte_enrichi_vide($sortie) ? '' : trim($sortie);
     }
 }
@@ -117,6 +121,38 @@ if (!function_exists('texte_enrichi_html')) {
     {
         return preg_match('~<(p|div|br|strong|b|em|i|ul|ol|li)\b~i', $valeur) === 1
             ? texte_enrichi_nettoyer($valeur) : texte_enrichi_depuis_texte($valeur);
+    }
+}
+
+if (!function_exists('texte_enrichi_texte')) {
+    /** Le même texte sans mise en forme (2.10) : un paragraphe par ligne, « - » ou « 1. » devant les éléments de liste, une
+     *  ligne vide là où l'éditeur en a une. Pour la version texte d'un courriel, un export, un aperçu. */
+    function texte_enrichi_texte(string $html): string
+    {
+        $html = texte_enrichi_nettoyer($html, true);
+        $html = (string)preg_replace(['~<p><br></p>~', '~<br>(?=</(?:p|li)>)~'], ['<vide>', ''], $html);
+        $texte = '';
+        $listes = [];       // listes ouvertes : 0 pour des puces, sinon le prochain numéro
+        $debut = true;      // rien d'écrit encore sur la ligne en cours, hors la marque de liste
+        foreach (preg_split('~(<[^>]+>)~', $html, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $m) {
+            if ($m[0] !== '<') {
+                $m = (string)preg_replace('/\s+/u', ' ', html_entity_decode($m, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                if ($debut) $m = ltrim($m);
+                if ($m !== '') { $texte .= $m; $debut = false; }
+                continue;
+            }
+            if ($m === '<br>') { $texte .= "\n"; $debut = true; continue; }
+            if ($m === '<vide>') { $texte = rtrim($texte) . "\n\n"; $debut = true; continue; }
+            if (in_array($m, ['<strong>', '</strong>', '<em>', '</em>'], true)) continue;
+            if (!$debut) { $texte .= "\n"; $debut = true; }
+            if ($m === '<ul>' || $m === '<ol>') $listes[] = $m === '<ol>' ? 1 : 0;
+            elseif ($m === '</ul>' || $m === '</ol>') array_pop($listes);
+            elseif ($m === '<li>' && $listes !== []) {
+                $n = count($listes) - 1;
+                $texte .= str_repeat('  ', $n) . ($listes[$n] > 0 ? $listes[$n]++ . '. ' : '- ');
+            }
+        }
+        return trim((string)preg_replace('/ +$/m', '', $texte));
     }
 }
 
