@@ -1,0 +1,35 @@
+/* socle-php — fenêtre de documents (actifs/fenetre-documents.js, 2.11).
+   Couleurs lues dans les variables de la page : --bord, --carte, --surface, --encre, --encre-douce, --lien ; repli sobre si la page ne les a
+   pas. Un projet aux jetons nommés autrement les relie sur la fenêtre, sans toucher à ce fichier :
+     .fenetre-documents { --bord: var(--trait); --surface: var(--canevas); … } */
+.fenetre-documents { width: min(96vw, 84rem); max-width: none; height: 94vh; height: 94dvh; max-height: none; margin: auto; padding: 0; border: 0;
+  border-radius: 4px; background: var(--carte, #fff); color: var(--encre, #16222E); box-shadow: 0 20px 45px -12px rgb(0 0 0 / .5); }
+.fenetre-documents[open] { display: flex; flex-direction: column; }
+.fenetre-documents::backdrop { background: rgb(15 23 42 / .7); }
+.fenetre-documents-tete { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem 1rem;
+  border-bottom: 1px solid var(--bord, #C8D5DF); }
+.fenetre-documents-tete h2 { margin: 0; font-size: 1.15rem; }
+.fenetre-documents-tete [data-fermer] { width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: 4px; background: transparent;
+  color: inherit; font: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; }
+.fenetre-documents-tete [data-fermer]:hover { background: var(--surface, #F1F5F9); color: inherit; }
+.fenetre-documents-tete [data-fermer]:focus-visible { outline: 2px solid var(--lien, #1961AC); outline-offset: 1px; }
+.fenetre-documents-pieces { flex: 1 1 auto; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1rem;
+  padding: .7rem 1rem; background: var(--surface, #F1F5F9); }
+.fenetre-documents-pieces figure { margin: 0; min-height: 0; display: flex; flex-direction: column; gap: .4rem; }
+.fenetre-documents-pieces figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem 1rem; font-size: .88rem; font-weight: 600; }
+.fenetre-documents-pieces figcaption a { font-weight: 400; }
+.fenetre-documents-vue { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; border: 1px solid var(--bord, #C8D5DF);
+  background: var(--carte, #fff); }
+.fenetre-documents-vue iframe { flex: 1; width: 100%; border: 0; }
+.fenetre-documents-vue img { margin: auto; max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; }
+.fenetre-documents-vue.agrandie img { max-width: none; max-height: none; cursor: zoom-out; }
+.fenetre-documents-absente { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; margin: 0; padding: 1rem; text-align: center;
+  border: 1px dashed var(--bord, #C8D5DF); color: var(--encre-douce, #4C5C6A); }
+.fenetre-documents-pied { padding: .8rem 1rem; border-top: 1px solid var(--bord, #C8D5DF); }
+@media (max-width: 760px) {
+  .fenetre-documents { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; }
+  .fenetre-documents[open] { display: block; overflow-y: auto; }
+  .fenetre-documents-tete { position: sticky; top: 0; z-index: 1; background: var(--carte, #fff); }
+  .fenetre-documents-pieces { display: block; }
+  .fenetre-documents-pieces figure { height: 62vh; margin-bottom: 1rem; }
+}
