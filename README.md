@@ -79,6 +79,7 @@ laisse à `bacon/bacon-qr-code` toute l'arithmétique et ne garde que le rendu S
 | `actifs/webauthn.js` | Côté navigateur des clés d'accès (2.2), sans dépendance : à copier dans les actifs du projet |
 | `src/texte_enrichi.php` | Texte enrichi court (2.4) : `texte_enrichi_nettoyer()` réduit le HTML reçu à p, br, strong, em, ul, ol, li sans attribut, `texte_enrichi_html()` le montre (ou met en forme un ancien texte brut), `texte_enrichi_vide()` — voir plus bas |
 | `actifs/mini-editeur.js`, `actifs/mini-editeur.css` | Mini éditeur (2.4) : un `<textarea data-mini-editeur>` devient une zone avec gras, italique, listes ; sans dépendance, à copier dans les actifs du projet |
+| `actifs/fenetre-documents.js`, `actifs/fenetre-documents.css` | Fenêtre de documents (2.11) : des PDF ou des photos affichés dans une fenêtre, sans téléchargement, avec un pied pour décider ; sans dépendance, à copier dans les actifs du projet |
 | `sql/` | Les tables dont ces briques ont besoin, en SQLite et en MySQL |
 
 Chaque fichier indique en tête ce qu'il attend de l'application hôte (fonction `bd()`,
@@ -423,6 +424,21 @@ for f in mini-editeur.js mini-editeur.css vue-agenda.js vue-agenda.css; do
 done
 ```
 
+## Fenêtre de documents (2.11)
+
+Pour regarder un PDF ou une photo sans le télécharger, seul ou à côté d'un autre, et décider dans la même fenêtre
+(comparer deux pièces, puis valider). Un bouton `data-fenetre-documents="ID"` ouvre le `<dialog class="fenetre-documents">`
+de ce numéro ; le balisage complet est en tête d'`actifs/fenetre-documents.js`. Les documents ne sont demandés qu'à
+l'ouverture et retirés à la fermeture. Écrit pour le contrôle de pièces des intervenants de l'ATEA (1er janvier 2027).
+
+**À faire côté serveur** : l'adresse d'aperçu vérifie les mêmes droits que le téléchargement et répond avec
+`Content-Disposition: inline`, `X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy: frame-ancestors 'self'`,
+`X-Content-Type-Options: nosniff` et, pour une pièce personnelle, `Cache-Control: no-store, private`. Ne desserrer
+l'interdiction d'encadrement que pour cette réponse, jamais pour tout le site. Garder un lien de téléchargement dans la
+légende : un téléphone peut n'afficher que la première page d'un PDF.
+
+Les deux actifs se recopient comme ceux du mini éditeur.
+
 ## Harnais de vérification locale : `outils/` (2.0)
 
 Pour les postes sans PHP (PHP-WASM). Publié une fois ici, au lieu de trois copies
@@ -448,7 +464,7 @@ php tests.php                           # sur un poste avec PHP
 node outils/executer-cli.mjs tests.php  # sans PHP (PHP-WASM, voir ci-dessus)
 ```
 
-336 contrôles sans `bacon/bacon-qr-code` ni `web-auth/webauthn-lib` (davantage avec eux) sur une base SQLite en mémoire : formats, signatures, limitation des
+337 contrôles sans `bacon/bacon-qr-code` ni `web-auth/webauthn-lib` (davantage avec eux) sur une base SQLite en mémoire : formats, signatures, limitation des
 tentatives, unicité et annulation dans la file, garde-fou d'envoi en session SSH,
 échappement et habillage du gabarit (boutons, encadrés, images intégrées), avis de non-remise (analyse, gravité,
 rapprochement, boîte simulée), bornage du journal, porte de démonstration, paramètres,

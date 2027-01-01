@@ -1373,6 +1373,11 @@ $va_css = (string)@file_get_contents(__DIR__ . '/actifs/vue-agenda.css');
 verifie('script et feuille de style de l’agenda livrés, sans ressource distante',
         str_contains($va_js, '.vue-agenda-colonne[data-creer]') && str_contains($va_js, 'showModal') && str_contains($va_css, '.vue-agenda-grille')
         && str_contains($va_css, '.vue-agenda-maintenant') && !preg_match('~https?://|@import|url\(~i', $va_js . $va_css));
+$fd_js = (string)@file_get_contents(__DIR__ . '/actifs/fenetre-documents.js');
+$fd_css = (string)@file_get_contents(__DIR__ . '/actifs/fenetre-documents.css');
+verifie('2.11 : fenêtre de documents livrée, documents retirés à la fermeture, sans ressource distante',
+        str_contains($fd_js, '[data-fenetre-documents]') && str_contains($fd_js, "addEventListener('close'") && str_contains($fd_css, '.fenetre-documents-pieces')
+        && !preg_match('~https?://|@import|url\(~i', $fd_js . $fd_css));
 
 $va_f = vue_agenda_semaine([
     ['jour' => '2026-12-01', 'debut' => '14:00', 'fin' => '16:00', 'titre' => 'Disponible', 'fond' => true, 'ouvrir' => '#dispo-1', 'etirable' => true],
