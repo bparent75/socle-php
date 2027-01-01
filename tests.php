@@ -1264,6 +1264,7 @@ if (!function_exists('webauthn_disponible') || !webauthn_disponible() || !functi
     verifie('clé inconnue du site : refusée', auth_cle_acces($signer($autre, cle_options_connexion(), $poignee)) === 'refus');
 
     $nouvelle_requete();
+    unset($_COOKIE[durable_nom_cookie()]);   // un autre navigateur : celui-ci est de confiance depuis l'enrôlement de la clé (2.3)
     auth_premier_facteur($k, 'mdp');
     $o_second = cle_options_connexion($k);
     verifie('second facteur : seules les clés du compte sont proposées', str_contains($o_second, b64url($telephone['id'])));
